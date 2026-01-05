@@ -4,7 +4,8 @@
  * - Clients connect to:  ws(s)://HOST/ws?room=myRoom[&token=...]
  * - Server broadcasts any received JSON message to other peers in the same room,
  *   and automatically tags it with { from: <socketId> }.
- * - Optional shared token (set SIGNALING_TOKEN env var) can protect the endpoint.
+ * - Global auth key (AUTH_KEY env var) blocks all access unless ?auth_key=... is set.
+ * - Optional shared token (SIGNALING_TOKEN env var) can protect the WebSocket endpoint.
  *
  * Notes:
  * - This is "signaling only" — media flows peer-to-peer.
@@ -21,6 +22,7 @@ const WebSocket = require('ws');
 
 const PORT = Number(process.env.PORT || 3000);
 const SIGNALING_TOKEN = (process.env.SIGNALING_TOKEN || '').trim();
+const AUTH_KEY = (process.env.AUTH_KEY || '').trim();
 const MAX_PAYLOAD_BYTES = Number(process.env.MAX_PAYLOAD_BYTES || 256 * 1024); // 256 KiB
 const HEARTBEAT_MS = Number(process.env.HEARTBEAT_MS || 30_000);
 
@@ -81,8 +83,20 @@ function jsonSend(ws, obj) {
   ws.send(JSON.stringify(obj));
 }
 
+function isAuthorized(urlObj) {
+  if (!AUTH_KEY) return true;
+  const key = (urlObj.searchParams.get('auth_key') || '').trim();
+  return key && key === AUTH_KEY;
+}
+
 const server = http.createServer((req, res) => {
   const u = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+
+  if (!isAuthorized(u)) {
+    res.writeHead(401, { 'content-type': 'text/plain; charset=utf-8' });
+    res.end('Unauthorized');
+    return;
+  }
 
   if (u.pathname === '/healthz') {
     res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' });
@@ -102,6 +116,9 @@ const server = http.createServer((req, res) => {
         '',
         'Connect:',
         '  ws(s)://HOST/ws?room=myRoom',
+        '',
+        'Auth key (required if AUTH_KEY is set):',
+        '  ws(s)://HOST/ws?room=myRoom&auth_key=YOUR_AUTH_KEY',
         '',
         'Optional auth token:',
         '  ws(s)://HOST/ws?room=myRoom&token=YOUR_TOKEN',
@@ -206,6 +223,12 @@ server.on('upgrade', (req, socket, head) => {
   try {
     const u = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
 
+    if (!isAuthorized(u)) {
+      socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n');
+      socket.destroy();
+      return;
+    }
+
     if (u.pathname !== '/ws') {
       socket.write('HTTP/1.1 404 Not Found\r\n\r\n');
       socket.destroy();
@@ -247,4 +270,5 @@ server.listen(PORT, () => {
   console.log(`[signaling] listening on :${PORT}`);
   console.log(`[signaling] ws endpoint: /ws?room=...`);
   console.log(`[signaling] token auth: ${SIGNALING_TOKEN ? 'ENABLED' : 'disabled'}`);
+  console.log(`[signaling] auth_key gate: ${AUTH_KEY ? 'ENABLED' : 'disabled'}`);
 });

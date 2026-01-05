@@ -13,6 +13,8 @@ services:
         value: production
       - key: SIGNALING_TOKEN
         sync: false
+      - key: AUTH_KEY
+        sync: false
       - key: MAX_PAYLOAD_BYTES
         value: "262144"
       - key: HEARTBEAT_MS

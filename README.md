@@ -11,7 +11,7 @@ If you use a Blueprint, keep `render.yaml` at the repo root. citeturn0sear
 
 1. Commit these files to the **root** of your repo.
 2. In Render: **New → Blueprint** and point to your repo.
-3. Set the env var `SIGNALING_TOKEN` in the Render UI (or keep it unset for no auth).
+3. Set the env var `AUTH_KEY` in the Render UI (global gate), and optionally `SIGNALING_TOKEN` (WebSocket token auth).
 
 ### Option B: Create a Web Service (no Blueprint)
 
@@ -29,6 +29,17 @@ If you use a Blueprint, keep `render.yaml` at the repo root. citeturn0sear
   - `ws://localhost:3000/ws?room=test`
 - Render (TLS-terminated, so use `wss://`):
   - `wss://YOUR-SERVICE.onrender.com/ws?room=test`
+
+**Global auth key (if `AUTH_KEY` is set)**
+
+All endpoints require the query param:
+
+`?auth_key=YOUR_AUTH_KEY`
+
+Examples:
+
+- `http://localhost:3000/?auth_key=YOUR_AUTH_KEY`
+- `wss://YOUR-SERVICE.onrender.com/ws?room=test&auth_key=YOUR_AUTH_KEY`
 
 **Optional shared token auth**
 
@@ -66,8 +77,8 @@ npm start
 
 Then open:
 
-- `http://localhost:3000/` (info)
-- `http://localhost:3000/healthz` (health)
+- `http://localhost:3000/?auth_key=YOUR_AUTH_KEY` (info)
+- `http://localhost:3000/healthz?auth_key=YOUR_AUTH_KEY` (health)
 
 ## Notes / limitations
 
